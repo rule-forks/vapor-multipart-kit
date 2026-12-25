@@ -1,222 +1,72 @@
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://github.com/vapor/multipart-kit/assets/1130717/4b3aed4e-2b18-4689-80c8-d31ccf169947">
-  <source media="(prefers-color-scheme: light)" srcset="https://github.com/vapor/multipart-kit/assets/1130717/5c60750b-ef11-4137-9f9e-917ebcc49ca6">
-  <img src="https://github.com/vapor/multipart-kit/assets/1130717/5c60750b-ef11-4137-9f9e-917ebcc49ca6" height="96" alt="MultipartKit">
-</picture> 
-<br>
-<br>
-<a href="https://api.vapor.codes/multipartkit"><img src="https://design.vapor.codes/images/readthedocs.svg" alt="Documentation"></a>
-<a href="https://discord.gg/vapor"><img src="https://design.vapor.codes/images/discordchat.svg" alt="Team Chat"></a>
-<a href="LICENSE"><img src="https://design.vapor.codes/images/mitlicense.svg" alt="MIT License"></a>
-<a href="https://github.com/vapor/multipart-kit/actions/workflows/test.yml"><img src="https://img.shields.io/github/actions/workflow/status/vapor/multipart-kit/test.yml?event=push&style=plastic&logo=github&label=tests&logoColor=%23ccc" alt="Continuous Integration"></a>
-<a href="https://codecov.io/github/vapor/multipart-kit"><img src="https://img.shields.io/codecov/c/github/vapor/multipart-kit?style=plastic&logo=codecov&label=Codecov&token=yDzzHja8lt"></a>
-<a href="https://swift.org"><img src="https://design.vapor.codes/images/swift62up.svg" alt="Swift 6.2+"></a>
-</p>
+# vapor-multipart-kit
 
-🏞 Multipart parser and serializer with `Codable` support for Multipart Form Data.
+Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
 
-### Installation
+A fork of `vapor/multipart-kit`. Not affiliated with `vapor`.
 
-Use the SPM string to easily include the dependency in your `Package.swift` file.
+The API of [MultipartKit](https://github.com/vapor/multipart-kit) 5.0.0-beta.3, over rule.codes' packages.
 
-Add MultipartKit to your package dependencies:
+Code that is written against MultipartKit builds against this package when its manifest changes the lines below. The module is still `MultipartKit`, and MultipartKit's own tests pass against it.
+
+| MultipartKit's name | What gives it here |
+|---|---|
+| Reading: `MultipartParser` and its sequences | [ietf-rfc-2046](https://github.com/rule-codes/ietf-rfc-2046), rule.codes' reader of multipart bodies, taking only CR LF as a line break. This package gives its events as MultipartKit's sections and errors |
+| `HTTPFields` in the public API | [our fork of swift-http-types](https://github.com/rule-forks/apple-swift-http-types) |
+| The order of the keys of a form | [dictionary](https://github.com/rule-codes/dictionary), in place of swift-collections |
+| Writing, `MultipartPart`, `ContentDisposition`, `FormDataEncoder` and `FormDataDecoder` | MultipartKit's code |
 
 ```swift
-dependencies: [
-    // ...
-    .package(url: "https://github.com/vapor/multipart-kit.git", from: "5.0.0-alpha.5"),
-]
+// MultipartKit's package
+.package(url: "https://github.com/vapor/multipart-kit.git", from: "5.0.0-beta.3")
+.product(name: "MultipartKit", package: "multipart-kit")
+
+// This fork
+.package(url: "https://github.com/rule-forks/vapor-multipart-kit", branch: "main")
+.product(name: "MultipartKit", package: "vapor-multipart-kit")
 ```
 
-Add MultipartKit to your target's dependencies:
+The manifest also takes `HTTPTypes` from our fork of swift-http-types, not from Apple's package, because both declare the module:
 
 ```swift
-targets: [
-    .target(name: "MyAppTarget", dependencies: [
-        // ...
-        .product(name: "MultipartKit", package: "multipart-kit"),
-    ])
-]
+.package(url: "https://github.com/rule-forks/apple-swift-http-types", branch: "main")
+.product(name: "HTTPTypes", package: "apple-swift-http-types")
 ```
 
-### Supported Platforms
-
-MultipartKit requires Swift 6.2 or later and supports the following platforms:
-
-- All Linux distributions supported by Swift 6.2+
-- macOS 10.15+, iOS 13+, tvOS 13+, watchOS 6+, visionOS 1+
-
-## Overview
-
-MultipartKit is a multipart parsing and serializing library. It provides `Codable` support for the special case of the `multipart/form-data` media type through a `FormDataEncoder` and `FormDataDecoder`. Parsing and serialization are also exposed as `AsyncSequence`s, so large messages can be streamed without ever being held in memory in full.
-
-### Multipart Form Data
-
-Let's define a `Codable` type and choose a boundary used to separate the multipart parts.
+On Apple platforms the manifest also declares at least version 27 for each platform it builds for, because this package does:
 
 ```swift
-struct User: Codable {
-    let name: String
-    let email: String
-}
-let user = User(name: "Ed", email: "ed@example.com")
-let boundary = "abc123"
+platforms: [.macOS("27.0"), .iOS("27.0")]
 ```
 
-We can encode this instance of our type using a `FormDataEncoder`.
+Where another dependency still takes an original, the root package also sets a mirror, with the original's URL exactly as that dependency writes it, `.git` included:
 
-```swift
-let encoded = try FormDataEncoder().encode(user, boundary: boundary)
+```sh
+swift package config set-mirror --original https://github.com/vapor/multipart-kit.git --mirror https://github.com/rule-forks/vapor-multipart-kit
+swift package config set-mirror --original https://github.com/apple/swift-http-types.git --mirror https://github.com/rule-forks/apple-swift-http-types
 ```
 
-The output then looks like this.
-```
---abc123
-Content-Disposition: form-data; name="name"
+Name the branch `main`: there are no version tags until rule.codes' packages have theirs. It builds with Swift 6.4 for Linux and for macOS, iOS, tvOS, watchOS and visionOS 27. No rule.codes package depends on this one.
 
-Ed
---abc123
-Content-Disposition: form-data; name="email"
+`rule codes fork input` gives both packages the same messages and values, made from a seed by `Tests/Same Input`, and finds the differences below and no other.
 
-ed@example.com
---abc123--
-```
+## What differs from MultipartKit 5.0.0-beta.3
 
-In order to _decode_ this message we feed this output and the same boundary to a `FormDataDecoder` and we get back an identical instance to the one we started with.
+- input `a preamble before the first boundary`: skipped here, as RFC 2046 section 5.1.1 says. MultipartKit refuses the message.
+- input `white space after a boundary`: skipped here, as RFC 2046 section 5.1.1 says. MultipartKit refuses the message.
+- input `text directly after the closing boundary`: a line such as `--boundary--x` is content here, so the message is not closed. MultipartKit closes at the two hyphens.
+- input `a boundary line directly after a header block`: it ends the part here, as RFC 2046 section 5.1.1 forbids a boundary line inside a part. MultipartKit reads it as the body.
+- input `a boundary followed by text`: such a line is content here; RFC 2046 section 5.1.1 allows only white space after a boundary. MultipartKit refuses the message.
+- input `a line that does not end in CR LF`: only CR LF ends a line, as RFC 2046 section 4.1.1 says, so a lone line feed or carriage return is content. A message written so is refused, or read as holding no part; MultipartKit refuses it.
+- input `a lone carriage return at the end`: refused here where it follows the closing boundary, as no CR LF ends that line. MultipartKit accepts it.
+- input `a message cut inside its last boundary`: the message is refused by both, and the bytes of the broken boundary are given as content before the error.
+- input `a header line without one space after its colon`: read here, as RFC 5322 section 2.2 has it. MultipartKit refuses the message.
+- input `white space around a header value`: left out here, as RFC 9110 section 5.5 says.
+- input `a folded header line`: joined here, as RFC 5322 section 2.2.3 says. MultipartKit refuses the message.
+- input `a lone line break in a header value`: refused or split here, never part of a value, as RFC 9110 section 5.5 says. MultipartKit keeps it.
+- input `a header block of more than 8192 bytes`: refused here. MultipartKit bounds one header line, so a sender can make it hold any number of them.
+- input `another message`: a refusal can have another reason.
+- input `another result before a refusal`: a broken message can give one result more, or one fewer, before its error.
 
-```swift
-let decoded = try FormDataDecoder().decode(User.self, from: encoded, boundary: boundary)
-```
+## License
 
-`encode` returns a `String` above, but it can produce any `MultipartPartBodyElement`, or append into a buffer you already own.
-
-```swift
-// Encode into a body type of your choosing.
-let bytes: [UInt8] = try FormDataEncoder().encode(user, boundary: boundary)
-
-// Or append into an existing buffer.
-var buffer: [UInt8] = []
-try FormDataEncoder().encode(user, boundary: boundary, into: &buffer)
-```
-
-Likewise, `FormDataDecoder` decodes from a `String` or from any `MultipartPartBodyElement`.
-
-### A note on `null`
-
-As there is no standard defined for how to represent `null` in Multipart (unlike, for instance, JSON), `FormDataEncoder` and `FormDataDecoder` do not support encoding or decoding `null` respectively.
-
-### Nesting and Collections
-
-Nested structures can be represented by naming the parts such that they describe a path using square brackets to denote contained properties or elements in a collection. The following example shows what that looks like in practice.
-
-```swift
-struct Nested: Encodable {
-    let tag: String
-    let flag: Bool
-    let nested: [Nested]
-}
-let boundary = "abc123"
-let nested = Nested(tag: "a", flag: true, nested: [Nested(tag: "b", flag: false, nested: [])])
-let encoded = try FormDataEncoder().encode(nested, boundary: boundary)
-```
-
-This results in the content below.
-
-```
---abc123
-Content-Disposition: form-data; name="tag"
-
-a
---abc123
-Content-Disposition: form-data; name="flag"
-
-true
---abc123
-Content-Disposition: form-data; name="nested[0][tag]"
-
-b
---abc123
-Content-Disposition: form-data; name="nested[0][flag]"
-
-false
---abc123--
-```
-
-Note that the array elements always include the index (as opposed to just `[]`) in order to support complex nesting.
-
-## Working with parts directly
-
-If you don't need `Codable`, you can work with `MultipartPart` values yourself. Each part exposes its `headerFields` and `body`, and can parse its own `Content-Disposition` header.
-
-```swift
-let parts = try MultipartParser(boundary: boundary).parse(message)
-
-for part in parts {
-    // ...
-}
-```
-
-`ContentDisposition` gives you the parsed `dispositionType`, `name`, `filename`, and any `additionalParameters`, rather than making you pick the header apart by hand.
-
-If the message is already in a `Span<UInt8>`, parse it directly and choose the body type of the parts.
-
-```swift
-let parts = try MultipartParser(boundary: boundary).parse(span, as: [UInt8].self)
-```
-
-## Streaming
-
-`MultipartParser.parse(_:)` needs the whole message up front. To parse a message as it arrives, wrap any `AsyncSequence` of body chunks in one of the two parser sequences.
-
-`StreamingMultipartParserAsyncSequence` yields each body chunk as soon as it is parsed, so a large file never has to be held in memory in full.
-`MultipartParserAsyncSequence` behaves the same way, but collates each part's body chunks into a single `.bodyChunk` section, which is friendlier when parts are small enough to hold in memory.
-
-```swift
-let sequence = StreamingMultipartParserAsyncSequence(boundary: boundary, buffer: stream)
-
-for try await section in sequence {
-    switch section {
-    case .headerFields(let fields):
-        print(fields[.contentDisposition] ?? "")
-    case .bodyChunk(let chunk):
-        try await file.write(contentsOf: chunk)
-    case .boundary(let end):
-        print(end ? "message finished" : "part finished")
-    }
-}
-```
-
-## Serializing
-
-Serialization goes through the `MultipartWriter` protocol. `MemoryMultipartWriter` collects the message in memory and hands it back to you.
-
-```swift
-var writer = MemoryMultipartWriter<[UInt8]>(boundary: boundary)
-
-try await writer.writePart(
-    MultipartPart(
-        headerFields: [.contentDisposition: #"form-data; name="file"; filename="hello.txt""#],
-        body: Array("Hello, world!".utf8)
-    )
-)
-try await writer.finish()
-
-let serialized = writer.getResult()
-```
-
-To write somewhere other than memory, conform your own type to `MultipartWriter`. Implementing `write(bytes:)` is enough: boundaries, headers, and parts all get default implementations on top of it.
-
-Finally, `StreamingMultipartWriterAsyncSequence` turns an `AsyncSequence` of `MultipartSection`s into an `AsyncSequence` of serialized chunks, which is the mirror image of the streaming parser.
-
-```swift
-let sequence = StreamingMultipartWriterAsyncSequence(
-    backingSequence: sections,
-    boundary: boundary,
-    outboundBody: ArraySlice<UInt8>.self
-)
-
-for try await chunk in sequence {
-    try await socket.write(chunk)
-}
-```
+This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The tests and the rest of the code are MultipartKit's, under the MIT licence in `LICENSE-MIT`.
