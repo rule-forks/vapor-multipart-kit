@@ -5,6 +5,7 @@ internal import IETF_RFC_2046
 public struct MultipartParser: Sendable {
     private var reader: IETF.RFC.`2046`.Multipart.Reader
     private var queued: [MultipartSection<ArraySlice<UInt8>>] = []
+    private var taken = 0
     private var failure: MultipartParserError?
     private var hasBody = false
     private var isFirstPart = true
@@ -39,7 +40,12 @@ public struct MultipartParser: Sendable {
 
     mutating func read() -> ReadResult {
         while true {
-            if let section = queued.popLast() { return .success(reading: section) }
+            if taken < queued.count {
+                taken += 1
+                return .success(reading: queued[taken - 1])
+            }
+            queued.removeAll(keepingCapacity: true)
+            taken = 0
             if let failure { return .error(failure) }
             if isClosed { return .finished }
             do throws(MultipartParserError) {
@@ -74,11 +80,11 @@ public struct MultipartParser: Sendable {
                 headerFields.append(.init(name: name, value: String(decoding: field.value, as: UTF8.self)))
             }
             hasBody = false
-            queued.append(.headerFields(headerFields))
             if isFirstPart {
                 isFirstPart = false
                 queued.append(.boundary(end: false))
             }
+            queued.append(.headerFields(headerFields))
 
         case .content(let bytes):
             hasBody = true
@@ -94,28 +100,26 @@ public struct MultipartParser: Sendable {
     }
 
     private mutating func endPart() {
-        var sections: [MultipartSection<ArraySlice<UInt8>>] = []
-        var hasBoundary = false
         if !hasBody {
-            sections.append(.bodyChunk([]))
+            queued.append(.bodyChunk([]))
         }
 
+        var hasBoundary = false
         do throws(MultipartParserError) {
             let next = try nextEvent()
             if case .end = next {
                 isClosed = true
-                sections.append(.boundary(end: true))
+                queued.append(.boundary(end: true))
             } else {
-                sections.append(.boundary(end: false))
+                queued.append(.boundary(end: false))
                 hasBoundary = true
                 if let next { try take(next) }
             }
         } catch {
             if error != .unexpectedEndOfFile, !hasBoundary {
-                sections.append(.boundary(end: false))
+                queued.append(.boundary(end: false))
             }
             failure = error
         }
-        queued.append(contentsOf: sections.reversed())
     }
 }
