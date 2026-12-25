@@ -89,14 +89,7 @@ extension StreamingMultipartSectionAsyncSequence {
             nonisolated(unsafe) var iterator = backingIterator
             defer { backingIterator = unsafe iterator }
 
-            #if canImport(Darwin)
-                guard #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) else {
-                    return try await unsafe iterator.next()
-                }
-                return try await unsafe iterator.next(isolation: #isolation)
-            #else
-                return try await unsafe iterator.next(isolation: #isolation)
-            #endif
+            return try await unsafe iterator.next(isolation: #isolation)
         }
     }
 }

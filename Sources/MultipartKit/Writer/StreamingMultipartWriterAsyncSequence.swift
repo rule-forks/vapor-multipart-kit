@@ -103,20 +103,10 @@ where
 
         @inlinable
         public mutating func next() async throws -> OutboundBody? {
-            let section: MultipartSection<BackingBody>?
-
             nonisolated(unsafe) var iterator = backingIterator
             defer { backingIterator = unsafe iterator }
 
-            #if canImport(Darwin)
-                if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
-                    section = try await unsafe iterator.next(isolation: #isolation)
-                } else {
-                    section = try await unsafe iterator.next()
-                }
-            #else
-                section = try await unsafe iterator.next(isolation: #isolation)
-            #endif
+            let section = try await unsafe iterator.next(isolation: #isolation)
 
             guard let section else { return nil }
 

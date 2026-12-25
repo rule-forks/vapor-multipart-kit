@@ -45,16 +45,7 @@ extension StreamingMultipartPartSharedIterator {
             nonisolated(unsafe) var iterator = backingIterator
             defer { backingIterator = unsafe iterator }
 
-            let next: MultipartSection<BodyChunk>?
-            #if canImport(Darwin)
-                if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
-                    next = try await unsafe iterator.next(isolation: self)
-                } else {
-                    next = try await unsafe iterator.next()
-                }
-            #else
-                next = try await unsafe iterator.next(isolation: self)
-            #endif
+            let next = try await unsafe iterator.next(isolation: self)
 
             guard let next else { break }
 
@@ -109,16 +100,7 @@ extension StreamingMultipartPartSharedIterator {
         nonisolated(unsafe) var iterator = backingIterator
         defer { backingIterator = unsafe iterator }
 
-        let next: MultipartSection<BodyChunk>?
-        #if canImport(Darwin)
-            if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
-                next = try await unsafe iterator.next(isolation: self)
-            } else {
-                next = try await unsafe iterator.next()
-            }
-        #else
-            next = try await unsafe iterator.next(isolation: self)
-        #endif
+        let next = try await unsafe iterator.next(isolation: self)
 
         guard let next else { return nil }
 
