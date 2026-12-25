@@ -1,7 +1,7 @@
 #if canImport(FoundationEssentials)
-import FoundationEssentials
+    import FoundationEssentials
 #else
-import Foundation
+    import Foundation
 #endif
 
 extension FormDataDecoder.Decoder: SingleValueDecodingContainer {
@@ -72,9 +72,7 @@ extension FormDataDecoder.Decoder: SingleValueDecodingContainer {
             throw DecodingError.dataCorrupted(.init(codingPath: codingPath, debugDescription: "Could not decode String."))
         }
 
-        let decoded = String(decoding: part.body, as: UTF8.self)
-
-        return decoded
+        return String(decoding: part.body, as: UTF8.self)
     }
 
     func decode<T: Decodable>(_: T.Type = T.self) throws -> T {
@@ -85,7 +83,11 @@ extension FormDataDecoder.Decoder: SingleValueDecodingContainer {
 
             return try T(
                 from: FormDataDecoder.Decoder(
-                    codingPath: codingPath, data: data, userInfo: sendableUserInfo, previousCodingPath: codingPath, previousType: T.self
+                    codingPath: codingPath,
+                    data: data,
+                    userInfo: sendableUserInfo,
+                    previousCodingPath: codingPath,
+                    previousType: T.self
                 )
             )
         }
@@ -94,14 +96,18 @@ extension FormDataDecoder.Decoder: SingleValueDecodingContainer {
             switch T.self {
             case let multipartDecodable as any MultipartPartDecodable.Type:
                 try part.body.withContiguousStorageIfAvailable {
-                    try multipartDecodable.init(headerFields: part.headerFields, body: $0.span.bytes)
+                    try unsafe multipartDecodable.init(headerFields: part.headerFields, body: $0.span.bytes)
                 } as? T ?? multipartDecodable.init(headerFields: part.headerFields, body: ContiguousArray(part.body).span.bytes) as? T
+
             case is MultipartPart<Body>.Type:
                 part as? T
+
             case is Data.Type:
                 Data(part.body) as? T
+
             case is URL.Type:
                 URL(string: String(decoding: part.body, as: UTF8.self)) as? T
+
             default:
                 T?.none
             }
@@ -115,7 +121,11 @@ extension FormDataDecoder.Decoder: SingleValueDecodingContainer {
 
             return try T(
                 from: FormDataDecoder.Decoder(
-                    codingPath: codingPath, data: data, userInfo: sendableUserInfo, previousCodingPath: codingPath, previousType: T.self
+                    codingPath: codingPath,
+                    data: data,
+                    userInfo: sendableUserInfo,
+                    previousCodingPath: codingPath,
+                    previousType: T.self
                 )
             )
         }

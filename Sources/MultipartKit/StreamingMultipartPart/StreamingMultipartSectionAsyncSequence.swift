@@ -1,20 +1,5 @@
 import HTTPTypes
 
-/// An asynchronous sequence that expands a stream of ``StreamingMultipartPart``s back into ``MultipartSection``s.
-///
-/// This is the inverse of ``StreamingMultipartPartAsyncSequence``: it walks each part in turn,
-/// emitting its boundary, header fields, and body chunks as ``MultipartSection`` values. Pair it
-/// with ``StreamingMultipartWriterAsyncSequence`` to serialize the sections back into bytes.
-///
-/// ```swift
-/// let sections = StreamingMultipartSectionAsyncSequence(parts: parts)
-///
-/// for try await section in sections {
-///     // e.g. feed each section to a writer
-/// }
-/// ```
-///
-/// - Note: The sequence is single-pass. Iterating it more than once is not supported.
 @_spi(StreamingMultipartPart)
 public struct StreamingMultipartSectionAsyncSequence<
     Parts: AsyncSequence & Sendable,
@@ -26,10 +11,6 @@ where
 {
     let makeBackingIterator: @Sendable () -> Parts.AsyncIterator
 
-    /// Creates a sequence that expands `parts` into their constituent ``MultipartSection``s.
-    ///
-    /// - Parameter parts: An asynchronous sequence of ``StreamingMultipartPart``s, such as a
-    ///   ``StreamingMultipartPartAsyncSequence``.
     public init(parts: Parts) {
         self.makeBackingIterator = { parts.makeAsyncIterator() }
     }
@@ -106,16 +87,15 @@ extension StreamingMultipartSectionAsyncSequence {
 
         mutating func nextPart() async throws -> StreamingMultipartPart<Body>? {
             nonisolated(unsafe) var iterator = backingIterator
-            defer { backingIterator = iterator }
+            defer { backingIterator = unsafe iterator }
 
             #if canImport(Darwin)
-            if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
-                return try await iterator.next(isolation: #isolation)
-            } else {
-                return try await iterator.next()
-            }
+                guard #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) else {
+                    return try await unsafe iterator.next()
+                }
+                return try await unsafe iterator.next(isolation: #isolation)
             #else
-            return try await iterator.next(isolation: #isolation)
+                return try await unsafe iterator.next(isolation: #isolation)
             #endif
         }
     }
@@ -124,7 +104,7 @@ extension StreamingMultipartSectionAsyncSequence {
 extension AsyncIteratorProtocol where Element: MultipartPartBodyElement {
     fileprivate mutating func nextChunk() async throws -> Element? {
         nonisolated(unsafe) var iterator = self
-        defer { self = iterator }
-        return try await iterator.next()
+        defer { self = unsafe iterator }
+        return try await unsafe iterator.next()
     }
 }

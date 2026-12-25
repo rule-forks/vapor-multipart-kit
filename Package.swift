@@ -1,29 +1,39 @@
-// swift-tools-version:6.2
+// swift-tools-version: 6.4
+
 import PackageDescription
 
 let package = Package(
-    name: "multipart-kit",
+    name: "vapor-multipart-kit",
     platforms: [
-        .macOS(.v10_15),
-        .macCatalyst(.v13),
-        .iOS(.v13),
-        .tvOS(.v13),
-        .watchOS(.v6),
-        .visionOS(.v1),
+        .macOS(.v27),
+        .macCatalyst(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
     ],
     products: [
         .library(name: "MultipartKit", targets: ["MultipartKit"])
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-http-types.git", from: "1.8.0"),
-        .package(url: "https://github.com/apple/swift-collections.git", from: "1.7.5"),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/buffer", branch: "main", traits: ["Linear", "Sharing"]),
+        .package(url: "https://github.com/rule-codes/dictionary", branch: "main"),
+        .package(url: "https://github.com/rule-codes/hash-table", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-2046", branch: "main", traits: ["Coder"]),
+        .package(url: "https://github.com/rule-forks/apple-swift-http-types", branch: "main"),
     ],
     targets: [
         .target(
             name: "MultipartKit",
             dependencies: [
-                .product(name: "HTTPTypes", package: "swift-http-types"),
-                .product(name: "Collections", package: "swift-collections"),
+                .product(name: "Buffer Linear", package: "buffer"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Dictionary", package: "dictionary"),
+                .product(name: "Dictionary Ordered", package: "dictionary"),
+                .product(name: "Hash Table Indexed", package: "hash-table"),
+                .product(name: "HTTPTypes", package: "apple-swift-http-types"),
+                .product(name: "IETF RFC 2046", package: "ietf-rfc-2046"),
             ],
             swiftSettings: swiftSettings
         ),
@@ -49,4 +59,18 @@ var swiftSettings: [SwiftSetting] {
         .enableUpcomingFeature("MemberImportVisibility"),
         .enableUpcomingFeature("InternalImportsByDefault"),
     ]
+}
+
+for target in package.targets where ![.system, .binary, .plugin, .macro, .test].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
 }

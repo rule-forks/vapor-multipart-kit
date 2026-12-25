@@ -1,18 +1,8 @@
 import HTTPTypes
 
 extension MultipartParser {
-    /// Synchronously parse the multipart data into an array of ``MultipartPart``.
-    ///
-    /// The whole message must be present in `data`. Every part is held in memory at once, so
-    /// prefer ``StreamingMultipartParserAsyncSequence`` for large messages such as file uploads.
-    ///
-    /// - Parameter data: The complete multipart message.
-    /// - Throws: ``MultipartParserError`` if the message is malformed, or
-    ///   ``MultipartParserError/unexpectedEndOfFile`` if it is incomplete.
-    /// - Returns: The parts of the message, in the order they appeared.
     @_specialize(where Body == ArraySlice<UInt8>)
     public func parse<Body: MultipartPartBodyElement>(_ data: Body) throws(MultipartParserError) -> [MultipartPart<Body>] {
-        // Arrays and slices can be shared with the parser instead of copied.
         try self.parts(in: Self.bytes(of: data))
     }
 
@@ -24,14 +14,6 @@ extension MultipartParser {
         }
     }
 
-    /// Synchronously parse the multipart data into an array of ``MultipartPart``.
-    ///
-    /// The whole message must be present in `data`. The bytes are copied once into the parser.
-    ///
-    /// - Parameter data: The complete multipart message.
-    /// - Throws: ``MultipartParserError`` if the message is malformed, or
-    ///   ``MultipartParserError/unexpectedEndOfFile`` if it is incomplete.
-    /// - Returns: The parts of the message, in the order they appeared.
     public func parse<Body: MultipartPartBodyElement>(
         _ data: Span<UInt8>,
         as: Body.Type = Body.self
@@ -48,11 +30,10 @@ extension MultipartParser {
 
         var currentHeaders = HTTPFields()
         var currentBody = ArraySlice<UInt8>()
-        // A part can have no header fields, so whether one is open has to be tracked separately.
         var isInPart = false
 
-        // Append all data at once since this is synchronous
         parser.append(buffer: bytes)
+        parser.finish()
 
         while true {
             switch parser.read() {
@@ -82,15 +63,12 @@ extension MultipartParser {
                 continue
 
             case .needMoreData:
-                // In synchronous parsing with all data provided upfront,
-                // needing more data indicates an incomplete/corrupted message
                 throw .unexpectedEndOfFile
 
             case .error(let error):
                 throw error
 
             case .finished:
-                // The end boundary has already closed the last part.
                 return output
             }
         }

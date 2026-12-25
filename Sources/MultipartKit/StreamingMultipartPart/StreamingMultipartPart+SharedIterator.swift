@@ -4,8 +4,6 @@ actor StreamingMultipartPartSharedIterator<
     BackingSequence: AsyncSequence & Sendable,
     BodyChunk: MultipartPartBodyElement
 > where BackingSequence.Element == MultipartSection<BodyChunk> {
-    typealias BackingIterator = BackingSequence.AsyncIterator
-    typealias Element = StreamingMultipartPart<StreamingMultipartPartBody<BackingSequence, BodyChunk>>?
 
     var pendingBodyChunk: BodyChunk?
 
@@ -22,6 +20,11 @@ actor StreamingMultipartPartSharedIterator<
         self.stateMachine = .init()
         self.isReading = false
     }
+}
+
+extension StreamingMultipartPartSharedIterator {
+    typealias BackingIterator = BackingSequence.AsyncIterator
+    typealias Element = StreamingMultipartPart<StreamingMultipartPartBody<BackingSequence, BodyChunk>>?
 
     func nextPart() async throws -> Element {
         precondition(!isReading, "Streaming multipart message was iterated concurrently")
@@ -31,27 +34,26 @@ actor StreamingMultipartPartSharedIterator<
         switch stateMachine.nextPart() {
         case .currentlyStreamingBody:
             throw StreamingMultipartPartError.nextPartRequestedWhileStreamingPreviousBody
+
         case .noMoreParts: return nil
         case .goodToGo: break
         }
-
-        // if nextPartResult == .goodToGo
 
         var headerFields: HTTPFields = [:]
 
         while true {
             nonisolated(unsafe) var iterator = backingIterator
-            defer { backingIterator = iterator }
+            defer { backingIterator = unsafe iterator }
 
             let next: MultipartSection<BodyChunk>?
             #if canImport(Darwin)
-            if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
-                next = try await iterator.next(isolation: self)
-            } else {
-                next = try await iterator.next()
-            }
+                if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
+                    next = try await unsafe iterator.next(isolation: self)
+                } else {
+                    next = try await unsafe iterator.next()
+                }
             #else
-            next = try await iterator.next(isolation: self)
+                next = try await unsafe iterator.next(isolation: self)
             #endif
 
             guard let next else { break }
@@ -59,31 +61,30 @@ actor StreamingMultipartPartSharedIterator<
             switch next {
             case .headerFields(let fields):
                 headerFields.append(contentsOf: fields)
+
             case .bodyChunk(let chunk):
                 let id = stateMachine.bodyStreamingStarted()
                 self.pendingBodyChunk = chunk
                 let bodySequence = StreamingMultipartPartBody(sharedIterator: self, id: id)
                 return StreamingMultipartPart(headerFields: headerFields, body: bodySequence)
+
             case .boundary(let end):
-                if headerFields.isEmpty {
+                guard !headerFields.isEmpty else {
                     if end {
                         stateMachine.finish()
                         return nil
                     }
                     stateMachine.partStreamingEnded()
                     continue
-                } else {
-                    // headers but no body chunk = a part with an empty body
-                    let id = stateMachine.bodyStreamingStarted()
-                    if end {
-                        stateMachine.finish()
-                    } else {
-                        stateMachine.partStreamingEnded()
-                    }
-                    // state has already moved past `id`, so this body is inert
-                    let body = StreamingMultipartPartBody(sharedIterator: self, id: id)
-                    return StreamingMultipartPart(headerFields: headerFields, body: body)
                 }
+                let id = stateMachine.bodyStreamingStarted()
+                if end {
+                    stateMachine.finish()
+                } else {
+                    stateMachine.partStreamingEnded()
+                }
+                let body = StreamingMultipartPartBody(sharedIterator: self, id: id)
+                return StreamingMultipartPart(headerFields: headerFields, body: body)
             }
         }
 
@@ -106,17 +107,17 @@ actor StreamingMultipartPartSharedIterator<
         }
 
         nonisolated(unsafe) var iterator = backingIterator
-        defer { backingIterator = iterator }
+        defer { backingIterator = unsafe iterator }
 
         let next: MultipartSection<BodyChunk>?
         #if canImport(Darwin)
-        if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
-            next = try await iterator.next(isolation: self)
-        } else {
-            next = try await iterator.next()
-        }
+            if #available(macOS 15.0, iOS 18.0, watchOS 11.0, tvOS 18.0, visionOS 2.0, *) {
+                next = try await unsafe iterator.next(isolation: self)
+            } else {
+                next = try await unsafe iterator.next()
+            }
         #else
-        next = try await iterator.next(isolation: self)
+            next = try await unsafe iterator.next(isolation: self)
         #endif
 
         guard let next else { return nil }
@@ -125,8 +126,10 @@ actor StreamingMultipartPartSharedIterator<
         case .headerFields:
             stateMachine.finish()
             throw StreamingMultipartPartError.unexpectedSectionWhileStreamingBody
+
         case .bodyChunk(let chunk):
             return chunk
+
         case .boundary(let end):
             if end {
                 stateMachine.finish()

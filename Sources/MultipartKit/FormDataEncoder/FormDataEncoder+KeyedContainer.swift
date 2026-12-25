@@ -1,5 +1,3 @@
-import OrderedCollections
-
 extension FormDataEncoder {
     struct KeyedContainer<Key: CodingKey, Body: MultipartPartBodyElement> {
         let dataContainer = KeyedDataContainer<Body>()
@@ -13,7 +11,6 @@ extension FormDataEncoder.KeyedContainer: KeyedEncodingContainerProtocol {
     }
 
     func encodeNil(forKey _: Key) throws {
-        // skip
     }
 
     func encode<T: Encodable>(_ value: T, forKey key: Key) throws {

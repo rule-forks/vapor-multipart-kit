@@ -1,14 +1,13 @@
 import HTTPTypes
 
 #if canImport(FoundationEssentials)
-import FoundationEssentials
+    import FoundationEssentials
 #else
-import Foundation
+    import Foundation
 #endif
 
 extension FormDataEncoder.Encoder: SingleValueEncodingContainer {
     func encodeNil() throws {
-        // skip
     }
 
     private func encodeInteger<T: FixedWidthInteger>(_ value: T) throws {
@@ -47,9 +46,10 @@ extension FormDataEncoder.Encoder: SingleValueEncodingContainer {
     }
 
     private func collectBody<B: MultipartPartBodyElement>(
-        of encodable: some MultipartPartEncodable, as _: B.Type
+        of encodable: some MultipartPartEncodable,
+        as _: B.Type
     ) -> B {
-        encodable.withBody { $0.withUnsafeBytes { B($0) } }
+        encodable.withBody { $0.withUnsafeBytes { unsafe B($0) } }
     }
 
     func encode<T: Encodable>(_ value: T) throws {
@@ -59,12 +59,16 @@ extension FormDataEncoder.Encoder: SingleValueEncodingContainer {
                 headerFields: try multipartEncodable.headerFields,
                 body: multipartEncodable
             )
+
         case let multipart as MultipartPart<Body>:
             storage.dataContainer = SingleValueDataContainer(part: multipart)
+
         case let data as Data:
             storage.dataContainer = SingleValueDataContainer(part: .init(headerFields: [:], body: Body(data)))
+
         case let url as URL:
             storage.dataContainer = SingleValueDataContainer(part: .init(headerFields: [:], body: Body(url.absoluteString.utf8)))
+
         default:
             try value.encode(to: self)
         }

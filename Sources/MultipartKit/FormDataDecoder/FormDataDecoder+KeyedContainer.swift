@@ -1,5 +1,3 @@
-import OrderedCollections
-
 extension FormDataDecoder {
     struct KeyedContainer<K: CodingKey, Body: MultipartPartBodyElement> {
         let data: MultipartFormData<MultipartPart<Body>>.Keyed
@@ -9,7 +7,7 @@ extension FormDataDecoder {
 
 extension FormDataDecoder.KeyedContainer: KeyedDecodingContainerProtocol {
     var allKeys: [K] {
-        data.keys.compactMap(K.init(stringValue:))
+        data.names.compactMap(K.init(stringValue:))
     }
 
     var codingPath: [any CodingKey] {
@@ -17,7 +15,7 @@ extension FormDataDecoder.KeyedContainer: KeyedDecodingContainerProtocol {
     }
 
     func contains(_ key: K) -> Bool {
-        data.keys.contains(key.stringValue)
+        data.contains(key.stringValue)
     }
 
     func getValue(forKey key: any CodingKey) throws -> MultipartFormData<MultipartPart<Body>> {
@@ -42,11 +40,6 @@ extension FormDataDecoder.KeyedContainer: KeyedDecodingContainerProtocol {
         do {
             return try decode(type, forKey: key)
         } catch {
-            // Multipart form data has no native null representation.
-            // Browsers always send all form fields, even when empty
-            // (e.g. an unselected file input sends a part with no filename).
-            // When a key exists but its value can't be decoded as the
-            // expected type, treat it as absent for optional fields.
             return nil
         }
     }

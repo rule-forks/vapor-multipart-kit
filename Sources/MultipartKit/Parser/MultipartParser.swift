@@ -1,27 +1,25 @@
+internal import Byte
 import HTTPTypes
+internal import IETF_RFC_2046
 
-/// Parses any kind of multipart encoded data into ``MultipartSection``s.
-///
-/// Use ``parse(_:)`` when the whole message is already in memory. To parse a message as it
-/// arrives, wrap the incoming chunks in a ``StreamingMultipartParserAsyncSequence`` or a
-/// ``MultipartParserAsyncSequence`` instead.
 public struct MultipartParser: Sendable {
-    private(set) var stateMachine: StateMachine
-    private(set) var buffer: ArraySlice<UInt8>
+    private var reader: IETF.RFC.`2046`.Multipart.Reader
+    private var queued: [MultipartSection<ArraySlice<UInt8>>] = []
+    private var failure: MultipartParserError?
+    private var hasBody = false
+    private var isFirstPart = true
+    private var isClosed = false
+    private var isComplete = false
 
-    /// Creates a new parser for messages separated by the given boundary.
-    ///
-    /// - Parameter boundary: The boundary separating the parts of the message, without its
-    ///   leading hyphens. For a message delimited by `--abc123`, pass `abc123`.
     public init(boundary: String) {
-        var bytes: [UInt8] = []
-        bytes.reserveCapacity(4 + boundary.utf8.count)
-        bytes.append(contentsOf: Array.crlf)
-        bytes.append(contentsOf: Array.twoHyphens)
-        bytes.append(contentsOf: boundary.utf8)
-        self.stateMachine = .init(state: .initial, crlfWithBoundary: bytes)
-        self.buffer = .init()
+        self.reader = .init(
+            boundary: .init(__unchecked: (), rawValue: boundary),
+            limits: .init(header: UInt(Self.maximumHeaderSize), parts: .max),
+            lineBreaks: .crlf
+        )
     }
+
+    static let maximumHeaderSize = 8192
 
     enum ReadResult {
         case finished
@@ -31,45 +29,93 @@ public struct MultipartParser: Sendable {
     }
 
     mutating func append(buffer: ArraySlice<UInt8>) {
-        if self.buffer.isEmpty {
-            self.buffer = buffer
-        } else {
-            self.buffer.append(contentsOf: buffer)
-        }
+        reader.append(buffer.lazy.map(Byte.init(bitPattern:)))
     }
 
-    private func section(from section: MultipartParser.StateMachine.Section) -> MultipartSection<ArraySlice<UInt8>> {
-        switch section {
-        case .boundary(let end):
-            .boundary(end: end)
-
-        case .bodyChunk(let range):
-            .bodyChunk(buffer[(buffer.startIndex + range.lowerBound)..<(buffer.startIndex + range.upperBound)])
-
-        case .headerFields(let fields):
-            .headerFields(fields)
-        }
+    mutating func finish() {
+        isComplete = true
+        reader.finish()
     }
 
     mutating func read() -> ReadResult {
-        // TODO: Drop this when we drop 6.3
-        let bytes = self.buffer
-
-        switch stateMachine.read(bytes.span) {
-        case .emit(let smSection, let consumed):
-            let section = self.section(from: smSection)
-            buffer = buffer.dropFirst(consumed)
-            return .success(reading: section)
-
-        case .feedMoreData(let consumed):
-            buffer = buffer.dropFirst(consumed)
-            return .needMoreData
-
-        case .fail(let error):
-            return .error(error)
-
-        case .finished:
-            return .finished
+        while true {
+            if let section = queued.popLast() { return .success(reading: section) }
+            if let failure { return .error(failure) }
+            if isClosed { return .finished }
+            do throws(MultipartParserError) {
+                guard let event = try nextEvent() else {
+                    return isComplete ? .finished : .needMoreData
+                }
+                try take(event)
+            } catch {
+                failure = error
+            }
         }
+    }
+
+    private mutating func nextEvent() throws(MultipartParserError) -> IETF.RFC.`2046`.Multipart.Event? {
+        do throws(IETF.RFC.`2046`.Multipart.Reader.Error) {
+            return try reader.next()
+        } catch {
+            throw MultipartParserError(error)
+        }
+    }
+
+    private mutating func take(
+        _ event: IETF.RFC.`2046`.Multipart.Event
+    ) throws(MultipartParserError) {
+        switch event {
+        case .fields(let fields):
+            var headerFields = HTTPFields()
+            for field in fields {
+                guard let name = HTTPField.Name(field.name) else {
+                    throw .invalidHeader(reason: "Invalid header name")
+                }
+                headerFields.append(.init(name: name, value: String(decoding: field.value, as: UTF8.self)))
+            }
+            hasBody = false
+            queued.append(.headerFields(headerFields))
+            if isFirstPart {
+                isFirstPart = false
+                queued.append(.boundary(end: false))
+            }
+
+        case .content(let bytes):
+            hasBody = true
+            queued.append(.bodyChunk(ArraySlice(bytes.lazy.map(\.bitPattern))))
+
+        case .partEnd:
+            endPart()
+
+        case .end:
+            isClosed = true
+            queued.append(.boundary(end: true))
+        }
+    }
+
+    private mutating func endPart() {
+        var sections: [MultipartSection<ArraySlice<UInt8>>] = []
+        var hasBoundary = false
+        if !hasBody {
+            sections.append(.bodyChunk([]))
+        }
+
+        do throws(MultipartParserError) {
+            let next = try nextEvent()
+            if case .end = next {
+                isClosed = true
+                sections.append(.boundary(end: true))
+            } else {
+                sections.append(.boundary(end: false))
+                hasBoundary = true
+                if let next { try take(next) }
+            }
+        } catch {
+            if error != .unexpectedEndOfFile, !hasBoundary {
+                sections.append(.boundary(end: false))
+            }
+            failure = error
+        }
+        queued.append(contentsOf: sections.reversed())
     }
 }
