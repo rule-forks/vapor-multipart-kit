@@ -69,6 +69,10 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 - input `another message`: a refusal can have another reason.
 - input `another result before a refusal`: a broken message can give one result more, or one fewer, before its error.
 
+- slower `MultipartKit.MultipartParser`: 1.05 times the original's allocations under its parser tests on Linux. Most of the excess is the price of reading through [ietf-rfc-2046](https://github.com/rule-codes/ietf-rfc-2046), which gives typed header fields and bytes that are copied into MultipartKit's types.
+- slower `MultipartKit.FormDataDecoder`: 1.17 times the allocations under its tests. About a fifth of the excess is that same price of the reader; about half is rule.codes' [dictionary](https://github.com/rule-codes/dictionary), which allocates where swift-collections does not, a fault to be repaired there.
+- slower `MultipartKit.FormDataEncoder`: 1.25 times the allocations under its tests. About a tenth of the excess is the price of the reader, with which the tests read back; about half is the same fault of the dictionary.
+
 ## License
 
 This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The tests and the rest of the code are MultipartKit's, under the MIT licence in `LICENSE-MIT`.
