@@ -11,7 +11,7 @@ Code that is written against MultipartKit builds against this package when its m
 | MultipartKit's name | What gives it here |
 |---|---|
 | Reading: `MultipartParser` and its sequences | [ietf-rfc-2046](https://github.com/rule-codes/ietf-rfc-2046), rule.codes' reader of multipart bodies, taking only CR LF as a line break. This package gives its events as MultipartKit's sections and errors |
-| `HTTPFields` in the public API | [our fork of swift-http-types](https://github.com/rule-forks/apple-swift-http-types) |
+| `HTTPFields` in the public API | [our fork of swift-http-types](https://github.com/rule-forks/swift-http-types) |
 | The order of the keys of a form | [dictionary](https://github.com/rule-codes/dictionary), in place of swift-collections |
 | Writing, `MultipartPart`, `ContentDisposition`, `FormDataEncoder` and `FormDataDecoder` | MultipartKit's code |
 
@@ -28,8 +28,8 @@ Code that is written against MultipartKit builds against this package when its m
 The manifest also takes `HTTPTypes` from our fork of swift-http-types, not from Apple's package, because both declare the module:
 
 ```swift
-.package(url: "https://github.com/rule-forks/apple-swift-http-types", branch: "main")
-.product(name: "HTTPTypes", package: "apple-swift-http-types")
+.package(url: "https://github.com/rule-forks/swift-http-types", branch: "main")
+.product(name: "HTTPTypes", package: "swift-http-types")
 ```
 
 On Apple platforms the manifest also declares at least version 27 for each platform it builds for, because this package does:
@@ -42,7 +42,7 @@ Where another dependency still takes an original, the root package also sets a m
 
 ```sh
 swift package config set-mirror --original https://github.com/vapor/multipart-kit.git --mirror https://github.com/rule-forks/vapor-multipart-kit
-swift package config set-mirror --original https://github.com/apple/swift-http-types.git --mirror https://github.com/rule-forks/apple-swift-http-types
+swift package config set-mirror --original https://github.com/apple/swift-http-types.git --mirror https://github.com/rule-forks/swift-http-types
 ```
 
 On Apple platforms a mirror helps only where the package that takes the original declares version 27 too: SwiftPM refuses a package that depends on one with a higher minimum version than its own. Most libraries declare a lower one, and such a library needs a fork of its own before it can stand beside this one there. Linux has no such limit.

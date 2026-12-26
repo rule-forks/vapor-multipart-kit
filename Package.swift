@@ -21,7 +21,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/dictionary", branch: "main"),
         .package(url: "https://github.com/rule-codes/hash-table", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-2046", branch: "main", traits: ["Coder"]),
-        .package(url: "https://github.com/rule-forks/apple-swift-http-types", branch: "main"),
+        .package(url: "https://github.com/rule-forks/swift-http-types", branch: "main"),
     ],
     targets: [
         .target(
@@ -32,7 +32,7 @@ let package = Package(
                 .product(name: "Dictionary", package: "dictionary"),
                 .product(name: "Dictionary Ordered", package: "dictionary"),
                 .product(name: "Hash Table Indexed", package: "hash-table"),
-                .product(name: "HTTPTypes", package: "apple-swift-http-types"),
+                .product(name: "HTTPTypes", package: "swift-http-types"),
                 .product(name: "IETF RFC 2046", package: "ietf-rfc-2046"),
             ],
             swiftSettings: swiftSettings
