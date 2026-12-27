@@ -35,7 +35,7 @@ public struct FormDataDecoder: Sendable {
     /// - Throws: Any errors decoding the model with `Codable` or parsing the data.
     /// - Returns: An instance of the decoded type `D`.
     public func decode<D: Decodable>(_ decodable: D.Type, from string: String, boundary: String) throws -> D {
-        try decode(D.self, from: Array(string.utf8), boundary: boundary)
+        try decode(D.self, reading: string.utf8, boundary: boundary)
     }
 
     /// Decodes a `Decodable` item from  some``MultipartPartBodyElement`` using the supplied boundary.
@@ -55,8 +55,16 @@ public struct FormDataDecoder: Sendable {
         from buffer: Body,
         boundary: String
     ) throws -> D where Body.SubSequence: Equatable & Sendable {
+        try decode(D.self, reading: MultipartParser.bytes(of: buffer), boundary: boundary)
+    }
+
+    private func decode<D: Decodable>(
+        _: D.Type,
+        reading bytes: some Collection<UInt8>,
+        boundary: String
+    ) throws -> D {
         let parts = try MultipartParser(boundary: boundary)
-            .parts(in: MultipartParser.bytes(of: buffer), as: ArraySlice<UInt8>.self)
+            .parts(in: bytes, as: ArraySlice<UInt8>.self)
         let data = try MultipartFormData(parts: parts, nestingDepth: nestingDepth)
         let decoder = FormDataDecoder.Decoder(codingPath: [], data: data, userInfo: userInfo)
         return try decoder.decode(D.self)

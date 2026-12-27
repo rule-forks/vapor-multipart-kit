@@ -22,7 +22,7 @@ extension MultipartParser {
     }
 
     func parts<Body: MultipartPartBodyElement>(
-        in bytes: ArraySlice<UInt8>,
+        in bytes: some Swift.Collection<UInt8>,
         as: Body.Type = Body.self
     ) throws(MultipartParserError) -> [MultipartPart<Body>] {
         var output: [MultipartPart<Body>] = []

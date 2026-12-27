@@ -14,7 +14,7 @@ public struct MultipartParser: Sendable {
 
     public init(boundary: String) {
         self.reader = .init(
-            boundary: .init(__unchecked: (), rawValue: boundary),
+            received: .init(boundary),
             limits: .init(header: UInt(Self.maximumHeaderSize), parts: .max),
             lineBreaks: .crlf
         )
@@ -29,7 +29,7 @@ public struct MultipartParser: Sendable {
         case needMoreData
     }
 
-    mutating func append(buffer: ArraySlice<UInt8>) {
+    mutating func append(buffer: some Swift.Collection<UInt8>) {
         reader.append(buffer.lazy.map(Byte.init(bitPattern:)))
     }
 
