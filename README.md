@@ -1,8 +1,8 @@
 # vapor-multipart-kit
 
-Building this package gives a work under the AGPL 3.0 (`LICENSE`) or under rule.codes' commercial licence, sold at https://rule.codes.
+A fork of [vapor/multipart-kit](https://github.com/vapor/multipart-kit) 5.0.0-beta.3: its API over rule.codes' packages. Not affiliated with vapor.
 
-A fork of `vapor/multipart-kit`. Not affiliated with `vapor`.
+The original is the work of vapor, under the MIT licence, and is available at the link above. Its code in this fork keeps that licence and its notice (`LICENSE-MIT`). rule.codes' own code is under the AGPL 3.0 only, so the package as a whole is under the AGPL 3.0 (`LICENSE`), or under the [commercial licence](https://rule.codes/licence), which is not on sale yet.
 
 The API of [MultipartKit](https://github.com/vapor/multipart-kit) 5.0.0-beta.3, over rule.codes' packages.
 
@@ -73,6 +73,11 @@ Name the branch `main`: there are no version tags until rule.codes' packages hav
 - slower `MultipartKit.FormDataDecoder`: 1.17 times the allocations under its tests. About a fifth of the excess is that same price of the reader; about half is rule.codes' [dictionary](https://github.com/rule-codes/dictionary), which allocates where swift-collections does not, a fault to be repaired there.
 - slower `MultipartKit.FormDataEncoder`: 1.25 times the allocations under its tests. About a tenth of the excess is the price of the reader, with which the tests read back; about half is the same fault of the dictionary.
 
+## Notice
+
+The tests and the rest of the code are MultipartKit's, under the MIT licence in `LICENSE-MIT`.
+
 ## License
 
-This package's own code is under AGPL 3.0 only, in `LICENSE`. rule.codes sells a commercial licence for it at https://rule.codes. The tests and the rest of the code are MultipartKit's, under the MIT licence in `LICENSE-MIT`.
+- rule.codes' own code: the AGPL 3.0 only (`LICENSE`), or the [commercial licence](https://rule.codes/licence), which is not on sale yet.
+- The original's code: the MIT licence (`LICENSE-MIT`).
