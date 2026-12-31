@@ -12,9 +12,9 @@ let package = Package(
         .watchOS(.v26),
     ],
     dependencies: [
-        .package(path: "../"),
+        .package(name: "multipart-kit", path: "../"),
         .package(url: "https://github.com/brokenhandsio/swift-fuzz.git", from: "1.0.0"),
-        .package(url: "https://github.com/apple/swift-http-types.git", from: "1.3.0"),
+        .package(url: "https://github.com/rule-forks/swift-http-types", branch: "main"),
     ],
     targets: [
         .executableTarget(

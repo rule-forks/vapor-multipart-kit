@@ -7,9 +7,9 @@ let package = Package(
         .macOS(.v13)
     ],
     dependencies: [
-        .package(path: "../"),
+        .package(name: "multipart-kit", path: "../"),
         .package(url: "https://github.com/ordo-one/benchmark.git", from: "1.35.0"),
-        .package(url: "https://github.com/apple/swift-http-types.git", from: "1.3.0"),
+        .package(url: "https://github.com/rule-forks/swift-http-types", branch: "main"),
     ],
     targets: [
         .executableTarget(
@@ -25,7 +25,7 @@ let package = Package(
             ]
         ),
         .executableTarget(
-            name: "Parser",
+            name: "ParserBenchmarks",
             dependencies: [
                 .product(name: "MultipartKit", package: "multipart-kit"),
                 .product(name: "Benchmark", package: "benchmark"),
